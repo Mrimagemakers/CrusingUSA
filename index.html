@@ -451,6 +451,7 @@ body.is-touch .banner .b3{font-size:11px;margin-top:3px}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 (function(){
 'use strict';
@@ -1920,12 +1921,47 @@ function disposeCar(car){
   for(let i=allCarMats.length-1;i>=0;i--)if(own.has(allCarMats[i]))allCarMats.splice(i,1);
 }
 let HEADLIGHT=null;const _hl=new THREE.Vector3();
+
+const assetFiles=["Meshy_AI_Atlanta_brick_commercial_storefront_20261204_texture.glb","Meshy_AI_Atlanta_downtown_office_tower_realistic_20261204_texture.glb","Meshy_AI_black_1960s_classic_lowrider_realistic_20261204_texture.glb","Meshy_AI_black_luxury_performance_SUV_realistic_20261204_texture.glb","Meshy_AI_coastal_lighthouse_realistic_game_ready_20261204_texture.glb","Meshy_AI_coastal_palm_tree_cluster_realistic_game_20261204_texture.glb","Meshy_AI_desert_cactus_cluster_realistic_game_20261204_texture.glb","Meshy_AI_desert_mesa_rock_formation_realistic_20261204_texture.glb","Meshy_AI_layered_sandstone_canyon_cliff_realistic_20261204_texture.glb","Meshy_AI_metallic_blue_exotic_supercar_realistic_20261204_texture.glb","Meshy_AI_Miami_art_deco_hotel_realistic_game_20261204_texture.glb","Meshy_AI_mountain_roadside_lodge_realistic_game_20261204_texture.glb","Meshy_AI_neon_art_deco_storefront_realistic_game_20261204_texture.glb","Meshy_AI_orange_street_racing_coupe_realistic_20261204_texture.glb","Meshy_AI_Pacific_coastal_cliff_realistic_game_20261204_texture.glb","Meshy_AI_red_American_muscle_coupe_realistic_game_20261204_texture.glb","Meshy_AI_Rocky_Mountain_pine_cluster_realistic_20261204_texture.glb","Meshy_AI_rugged_alpine_mountain_rock_realistic_20261204_texture (1).glb","Meshy_AI_silver_futuristic_electric_hypercar_20261204_texture.glb","Meshy_AI_urban_highway_overpass_realistic_game_20261204_texture.glb"];
+const assetBase='https://ijslywoxulzbienvwoua.supabase.co/storage/v1/object/public/Cruising%20Files/';
+const assetCache=new Map();
+function loadAsset(i){
+ if(!THREE.GLTFLoader)return Promise.reject(new Error('GLTF loader unavailable'));
+ if(!assetCache.has(i))assetCache.set(i,new Promise((resolve,reject)=>new THREE.GLTFLoader().load(assetBase+encodeURIComponent(assetFiles[i]),g=>resolve(g.scene),undefined,reject)).catch(e=>{assetCache.delete(i);throw e}));
+ return assetCache.get(i);
+}
+function fitAsset(source,length,car){
+ const root=new THREE.Group(),m=source.clone(true);root.add(m);
+ let b=new THREE.Box3().setFromObject(m),size=b.getSize(new THREE.Vector3());
+ if(car&&size.x>size.z){m.rotation.y=Math.PI/2;b=new THREE.Box3().setFromObject(m);size=b.getSize(new THREE.Vector3());}
+ const scale=length/Math.max(.001,car?size.z:Math.max(size.x,size.z,size.y));
+ const center=b.getCenter(new THREE.Vector3());m.position.sub(new THREE.Vector3(center.x,b.min.y,center.z));root.scale.setScalar(scale);
+ return root;
+}
+function attachAssetCar(car){
+ const ids={gt:13,rally:3,v8:15,hyper:9,hyper3:9,hyper2:18,hyper4:18,sedan:2,van:3};
+ const i=ids[car.type];if(i===undefined)return;
+ loadAsset(i).then(source=>{if(player!==car)return;const m=fitAsset(source,CAR_DEFS[car.type].L,true);car.group.add(m);car.assetModel=m;}).catch(()=>{});
+}
+const assetCourses={PACIFIC:[[14,35],[4,15],[5,9]],MOJAVE:[[6,5],[7,35],[8,42]],MONUMENT:[[7,40],[8,45]],ROCKIES:[[11,18],[16,12],[17,24]],MIAMI:[[10,28],[12,18],[5,10]],CHICAGO:[[0,20],[1,65],[19,25]],'NEW YORK':[[1,65],[0,20]],APPALACHIA:[[11,18],[16,12]]};
+const assetCourseDone=new Set();
+function updateAssetScenery(){
+ if(gfxLow)return;const c=clamp(Math.floor(P.s/L),0,NC-1);if(assetCourseDone.has(c))return;assetCourseDone.add(c);
+ const items=assetCourses[C[c].key]||[];
+ (async()=>{for(let j=0;j<items.length;j++){const [i,len]=items[j];try{const source=await loadAsset(i);for(let k=0;k<2;k++){const s=c*L+250+j*230+k*1000,side=(j+k)%2?1:-1,v=new THREE.Vector3();roadPos(s,side*(55+len),v);const t=terrainAt(v.x,v.z,false);if(t.water>.5)continue;const m=fitAsset(source,len,false);m.position.set(v.x,t.y,v.z);m.rotation.y=sample(s).h;courseGroups[c].add(m);}}catch(e){console.warn('Optional scenery unavailable',i);}}})();
+}
+function updateAssetCar(){
+ if(!player||!player.assetModel)return;
+ const show=!gfxLow&&!renderer.xr.isPresenting&&!CBV.on&&(state==='title'||state==='garage'||CAMS[camMode]!=='COCKPIT');
+ player.assetModel.visible=show;player.body.visible=!show;
+}
+
 function rebuildPlayer(){
-  if(player){scene.remove(player.group);disposeCar(player)}
+  if(player){if(player.assetModel)player.group.remove(player.assetModel);scene.remove(player.group);disposeCar(player)}
   player=buildCar(CARS[save.car].type,playerOpts(),!gfxLow);
   addCockpit(player);reflApply();
   if(!HEADLIGHT){HEADLIGHT=new THREE.SpotLight(0xfff1d0,0,120,.42,.6,1.2);scene.add(HEADLIGHT,HEADLIGHT.target)}player.head=HEADLIGHT;
-  scene.add(player.group);ST=stats();
+  scene.add(player.group);ST=stats();attachAssetCar(player);
 }
 function initAI(){
   for(let i=0;i<7;i++){const car=buildCar(['hyper','gt','hyper2','v8','hyper3','rally','hyper4'][i],{paint:AI_COLS[i],accent:AI_ACC[i],finish:i%2?2:0,wheel:i%3,glow:2,livery:i%3,number:AI_NUM[i],sp:i+2});scene.add(car.group);racers.push({car,s:0,x:0,lane:1,v:0,vmax:0,racer:true})}
@@ -2858,6 +2894,7 @@ function frameMain(t){
     const turn=Math.min(1,Math.abs(P.lv)/9+Math.abs(d)*6),k=save.vr.vignette&&state==='play'?Math.min(.85,turn*.9+(P.boosting?.25:0))*smooth(5,25,P.v):0;
     vigMat.uniforms.k.value=lerp(vigMat.uniforms.k.value,k,Math.min(1,dt*6));vig.visible=vigMat.uniforms.k.value>.02;
   }else updateCamera(dt);
+  updateAssetCar();updateAssetScenery();
   const cw=xr?rig.position:camera.position;sky.position.copy(cw);auroraU.time.value=t*.001;skyU.time.value=t*.001;windU.value=t*.001*(1+wetness*.8);
   if(water.visible){waterNormal.offset.set(water.position.x/34+t*.000012,-water.position.z/34+t*.000007)}
   TAILGLOW.opacity=.18+ENV.night*.7;HEADGLOW.opacity=ENV.night*.75;LAMPGLOW.opacity=ENV.night*.55;lensMatLamp.color.setScalar(.75+ENV.night*.25);
