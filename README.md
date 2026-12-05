@@ -14,9 +14,14 @@ A browser racing game built with Three.js and WebXR. Race one continuous cross-c
 - HD texture pack generated with Higgsfield (photo asphalt, grass, sand, rock and building facades), streamed from Higgsfield's CDN on HIGH and ULTRA
 - Graphics levels: LOW (phones and headsets), HIGH and ULTRA, with automatic step-down and in-place recovery if the graphics card runs out of memory
 
+- Analog speedometer (needle, RPM ring, boost arc, gear) and a map: road close-up with rivals, or a USA route map across all 12 courses (M key, tap, or the controller's View button)
+- Smart glasses mode (XREAL, VITURE, Rokid, RayNeo): 3D full or half side-by-side, or 2D
+- Cardboard / phone VR mode with head tracking
+- Photo panorama backdrops per course, ready for Higgsfield images (see panoramas.md)
+
 ## Controls
 - Steer: A/D or ←/→ · Gas: W/↑ · Brake: S/↓ · Boost: Space
-- Camera: C · Autopilot: P · Weather: T · Full screen: F · Pause: Esc
+- Camera: C · Map: M · Autopilot: P · Weather: T · Full screen: F · Pause: Esc
 - Phones: on-screen buttons with auto gas
 - VR: right trigger gas, left trigger brake, thumbstick steer, grip boost
 
